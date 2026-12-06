@@ -226,14 +226,20 @@ const ACTIONS = {
 
 publicationsRouter.patch('/:id', h(async (req, res) => {
   const id = Number(req.params.id);
-  const parsed = z
-    .object({
-      action: z.enum(['save', 'approve', 'post_now', 'mark_sent', 'reject', 'redraft']),
-      text: z.string().trim().min(1).max(4096).optional(),
-    })
-    .safeParse(req.body);
-  if (!Number.isInteger(id) || !parsed.success) return res.status(400).json({ error: 'Invalid request' });
-  const { action, text } = parsed.data;
+ const parsed = z
+  .object({
+    action: z.enum(['save', 'approve', 'post_now', 'mark_sent', 'reject', 'redraft']),
+    text: z.string().trim().optional(),
+  })
+  .safeParse(req.body);
+if (!Number.isInteger(id) || !parsed.success) return res.status(400).json({ error: 'Invalid request' });
+
+const { action } = parsed.data;
+const text = action === 'reject' || action === 'redraft' ? undefined : parsed.data.text;
+if (text !== undefined && (text.length < 1 || text.length > 4096)) {
+  return res.status(400).json({ error: 'Text must be between 1 and 4096 characters' });
+}
+
   const rule = ACTIONS[action];
 
   const current = await pool.query('SELECT status, channel_key, kind FROM publications WHERE id = $1', [id]);
